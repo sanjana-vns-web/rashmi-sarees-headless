@@ -1,0 +1,37 @@
+<div id="drawer-backdrop" class="drawer-backdrop" aria-hidden="true"></div>
+<aside
+  id="cart-drawer"
+  class="cart-drawer"
+  role="dialog"
+  aria-modal="true"
+  aria-labelledby="cart-drawer-title"
+  aria-hidden="true"
+>
+  <div class="drawer-header">
+    <h2 id="cart-drawer-title">Your Bag</h2>
+    <button type="button" id="cart-close" class="icon-close" aria-label="Close bag">×</button>
+  </div>
+
+  <div id="cart-items" class="drawer-body">
+    <p class="drawer-empty">Your bag is empty.</p>
+  </div>
+
+  <div id="cart-footer" class="drawer-footer" hidden>
+    <div class="subtotal-row">
+      <span>Subtotal</span>
+      <span id="cart-subtotal">₹0</span>
+    </div>
+    <a
+      id="cart-checkout"
+      href="#"
+      target="_blank"
+      rel="noopener noreferrer"
+      class="btn-primary checkout-btn"
+    >
+      Proceed to Shopify Checkout
+    </a>
+    <p class="demo-note">
+      Dev store demo: Shopify's hosted checkout redirects to the store password screen while live payments are disabled.
+    </p>
+  </div>
+</aside>

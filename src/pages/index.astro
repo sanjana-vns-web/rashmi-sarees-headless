@@ -1,8 +1,60 @@
 ---
-import { getPrimaryProduct } from '../lib/shopify';
+import '../styles/global.css';
+import SpecsAccordion from '../components/SpecsAccordion.astro';
+import CartDrawer from '../components/CartDrawer.astro';
+import {
+  formatMoney,
+  getMetafieldMap,
+  getPrimaryProduct,
+  STOREFRONT_PUBLIC_CONFIG,
+} from '../lib/shopify';
 
 const product = await getPrimaryProduct();
-const price = product.priceRange.minVariantPrice;
+const primaryVariant = product.variants.nodes[0];
+const metafields = getMetafieldMap(product.metafields);
+
+const currency = primaryVariant?.price.currencyCode || product.priceRange.minVariantPrice.currencyCode || 'INR';
+const priceAmount = Number(primaryVariant?.price.amount || product.priceRange.minVariantPrice.amount || 0);
+const compareAmount = Number(
+  primaryVariant?.compareAtPrice?.amount || product.compareAtPriceRange.minVariantPrice.amount || 0
+);
+const hasDiscount = compareAmount > priceAmount;
+const discountPct = hasDiscount ? Math.round(((compareAmount - priceAmount) / compareAmount) * 100) : 0;
+
+const galleryImages = product.images.nodes.length
+  ? product.images.nodes
+  : product.featuredImage
+    ? [product.featuredImage]
+    : [];
+
+const seoTitle = product.seo.title || `${product.title} | ${product.vendor}`;
+const seoDescription =
+  product.seo.description ||
+  product.description.slice(0, 155) ||
+  `${product.title} by ${product.vendor}`;
+
+const productJsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'Product',
+  name: product.title,
+  description: seoDescription,
+  image: galleryImages.map((img) => img.url),
+  brand: {
+    '@type': 'Brand',
+    name: product.vendor,
+  },
+  sku: product.handle,
+  offers: {
+    '@type': 'Offer',
+    priceCurrency: currency,
+    price: priceAmount.toFixed(2),
+    availability: primaryVariant?.availableForSale
+      ? 'https://schema.org/InStock'
+      : 'https://schema.org/OutOfStock',
+    itemCondition: 'https://schema.org/NewCondition',
+  },
+};
+const safeJsonLd = JSON.stringify(productJsonLd).replace(/</g, '\\u003c');
 ---
 
 <!doctype html>
@@ -10,23 +62,514 @@ const price = product.priceRange.minVariantPrice;
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>{product.seo.title || product.title}</title>
+    <title>{seoTitle}</title>
+    <meta name="description" content={seoDescription} />
+    <meta property="og:type" content="product" />
+    <meta property="og:title" content={seoTitle} />
+    <meta property="og:description" content={seoDescription} />
+    {galleryImages[0] && <meta property="og:image" content={galleryImages[0].url} />}
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Inter:wght@400;500;600&display=swap"
+      rel="stylesheet"
+    />
+    <script type="application/ld+json" set:html={safeJsonLd} />
   </head>
-  <body style="font-family: system-ui, sans-serif; padding: 2rem; max-width: 720px; margin: 0 auto;">
-    <p style="font-size: 0.75rem; letter-spacing: 0.08em; text-transform: uppercase;">
-      Stage 2 Smoke Test — Live from Shopify Storefront API
-    </p>
-    <h1>{product.title}</h1>
-    <p><strong>{price.currencyCode} {price.amount}</strong> · Vendor: {product.vendor}</p>
-    {product.featuredImage && (
-      <img
-        src={product.featuredImage.url}
-        alt={product.featuredImage.altText || product.title}
-        width="400"
-      />
-    )}
-    <pre style="background: #f4f4f5; padding: 1rem; overflow-x: auto; font-size: 0.8rem;">
-{JSON.stringify({ id: product.id, handle: product.handle, variants: product.variants.nodes.length }, null, 2)}
-    </pre>
+  <body
+    data-shopify-domain={STOREFRONT_PUBLIC_CONFIG.domain}
+    data-shopify-version={STOREFRONT_PUBLIC_CONFIG.apiVersion}
+    data-shopify-token={STOREFRONT_PUBLIC_CONFIG.token}
+    data-variant-id={primaryVariant?.id || ''}
+  >
+    <div class="announcement">
+      {metafields.origin || 'Varanasi Heritage Weave'} · Live Shopify Headless Storefront Demo
+    </div>
+
+    <header class="site-header">
+      <div class="header-inner">
+        <a href="#top" class="brand">
+          <span class="brand-name">{product.vendor}</span>
+          <span class="brand-sub">Banarasi Silk Atelier</span>
+        </a>
+
+        <nav class="nav-links" aria-label="Page sections">
+          <a href="#specifications">Specifications</a>
+          <a href="#craft-story">The Craft</a>
+          <a href="#architecture">Tech Stack</a>
+        </nav>
+
+        <button type="button" id="cart-open" class="cart-trigger" aria-controls="cart-drawer">
+          <span>Bag</span>
+          <span id="header-cart-count" class="cart-count">0</span>
+        </button>
+      </div>
+    </header>
+
+    <main id="top">
+      <section class="container">
+        <nav class="breadcrumb" aria-label="Breadcrumb">
+          <span>Home</span> / <span>Banarasi Silk</span> / <span>Bridal Sarees</span>
+        </nav>
+
+        <div class="product-grid">
+          <div class="gallery">
+            <div class="gallery-main">
+              {galleryImages[0] && (
+                <img
+                  id="main-product-image"
+                  src={galleryImages[0].url}
+                  alt={galleryImages[0].altText || product.title}
+                  width={galleryImages[0].width || 800}
+                  height={galleryImages[0].height || 1000}
+                  fetchpriority="high"
+                />
+              )}
+            </div>
+            {galleryImages.length > 1 && (
+              <div class="thumb-row" role="list">
+                {galleryImages.map((img, i) => (
+                  <button
+                    type="button"
+                    class="thumb-btn"
+                    data-image-src={img.url}
+                    data-image-alt={img.altText || product.title}
+                    aria-current={i === 0 ? 'true' : 'false'}
+                    aria-label={`View image ${i + 1}`}
+                  >
+                    <img src={img.url} alt="" loading="lazy" />
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div>
+            <p class="kicker">
+              {[metafields.origin, metafields.fabric].filter(Boolean).join(' · ') || 'Handwoven Heirloom'}
+            </p>
+            <h1 class="product-title">{product.title}</h1>
+
+            <div class="price-row">
+              <span class="price-current">{formatMoney(priceAmount, currency)}</span>
+              {hasDiscount && (
+                <>
+                  <span class="price-compare">{formatMoney(compareAmount, currency)}</span>
+                  <span class="price-badge">Save {discountPct}%</span>
+                </>
+              )}
+            </div>
+            <p class="tax-note">Demo catalog pricing · Inclusive of illustrative taxes</p>
+
+            <p class="stock-pill">
+              <span class="stock-dot" aria-hidden="true"></span>
+              {primaryVariant?.availableForSale ? 'In stock · Ready to dispatch (demo)' : 'Currently unavailable'}
+            </p>
+
+            {product.tags.length > 0 && (
+              <div class="spec-chips">
+                {product.tags.slice(0, 5).map((tag) => (
+                  <span class="spec-chip">{tag}</span>
+                ))}
+              </div>
+            )}
+
+            <div class="purchase-row" id="primary-purchase-row">
+              <div class="qty-control" aria-label="Quantity selector">
+                <button type="button" id="qty-dec" class="qty-btn" aria-label="Decrease quantity">−</button>
+                <span id="qty-display" class="qty-value">1</span>
+                <button type="button" id="qty-inc" class="qty-btn" aria-label="Increase quantity">+</button>
+              </div>
+              <button
+                type="button"
+                id="add-to-bag-btn"
+                class="btn-primary"
+                disabled={!primaryVariant?.availableForSale}
+              >
+                {primaryVariant?.availableForSale ? 'Add to Bag' : 'Out of Stock'}
+              </button>
+            </div>
+            <p id="cart-feedback" class="status-feedback" role="status" aria-live="polite"></p>
+
+            <div class="trust-grid">
+              <div class="trust-item">
+                <strong>Weave</strong>
+                <span>{metafields.weave || 'Floral Jaal'}</span>
+              </div>
+              <div class="trust-item">
+                <strong>Length</strong>
+                <span>{metafields.saree_length || '5.5 meters'}</span>
+              </div>
+              <div class="trust-item">
+                <strong>Blouse Piece</strong>
+                <span>{metafields.blouse_piece ? '0.8 m unstitched' : 'Included'}</span>
+              </div>
+              <div class="trust-item">
+                <strong>Data Source</strong>
+                <span>Live Shopify GraphQL</span>
+              </div>
+            </div>
+
+            <SpecsAccordion metafields={metafields} />
+          </div>
+        </div>
+      </section>
+
+      <section id="craft-story" class="story-section">
+        <div class="story-inner">
+          <h2 class="section-heading">Heritage & Description</h2>
+          <div class="story-prose" set:html={product.descriptionHtml} />
+        </div>
+      </section>
+
+      <section id="architecture" class="arch-section">
+        <h2 class="section-heading">Headless Build Architecture</h2>
+        <div class="arch-grid">
+          <article class="arch-card">
+            <h3>Shopify Storefront API</h3>
+            <p>
+              Title, INR pricing, images, and 8 custom metafields load live via GraphQL
+              (<code>{STOREFRONT_PUBLIC_CONFIG.apiVersion}</code>) with least-privilege public token scopes.
+            </p>
+          </article>
+          <article class="arch-card">
+            <h3>Astro + Cloudflare Workers</h3>
+            <p>
+              Server-rendered HTML with native semantic SEO, structured Product JSON-LD, zero heavy JS
+              frameworks, and edge delivery via Cloudflare Workers.
+            </p>
+          </article>
+          <article class="arch-card">
+            <h3>Antigravity + Git Workflow</h3>
+            <p>
+              Frontend UI and Admin GraphQL catalog scripts are version-controlled in Git and managed
+              end-to-end inside Google Antigravity IDE.
+            </p>
+          </article>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="footer-inner">
+        <span>© {new Date().getFullYear()} {product.vendor} · Portfolio Headless Commerce Demo</span>
+        <a
+          href="https://github.com/sanjana-vns-web/rashmi-sarees-headless"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          View Source on GitHub ↗
+        </a>
+      </div>
+    </footer>
+
+    <div id="sticky-cta" class="sticky-cta" aria-hidden="true">
+      <div class="sticky-cta-meta">
+        <strong>{formatMoney(priceAmount, currency)}</strong>
+        <span>{hasDiscount ? `${discountPct}% off · ` : ''}Maroon Banarasi Silk</span>
+      </div>
+      <button type="button" id="sticky-add-btn" class="btn-primary">
+        Add to Bag
+      </button>
+    </div>
+
+    <CartDrawer />
+
+    <script>
+      const body = document.body;
+      const DOMAIN = body.dataset.shopifyDomain || '';
+      const API_VERSION = body.dataset.shopifyVersion || '2026-10';
+      const TOKEN = body.dataset.shopifyToken || '';
+      const VARIANT_ID = body.dataset.variantId || '';
+      const CART_STORAGE_KEY = 'rashmi_sarees_cart_id';
+
+      const qtyDisplay = document.getElementById('qty-display');
+      const addBtn = document.getElementById('add-to-bag-btn') as HTMLButtonElement | null;
+      const stickyAddBtn = document.getElementById('sticky-add-btn') as HTMLButtonElement | null;
+      const feedback = document.getElementById('cart-feedback');
+      const cartCountEl = document.getElementById('header-cart-count');
+      const cartDrawer = document.getElementById('cart-drawer');
+      const drawerBackdrop = document.getElementById('drawer-backdrop');
+      const cartItemsEl = document.getElementById('cart-items');
+      const cartFooterEl = document.getElementById('cart-footer');
+      const cartSubtotalEl = document.getElementById('cart-subtotal');
+      const cartCheckoutEl = document.getElementById('cart-checkout') as HTMLAnchorElement | null;
+
+      let selectedQty = 1;
+      let currentCartId: string | null = localStorage.getItem(CART_STORAGE_KEY);
+
+      function escapeHtml(str: string): string {
+        return str
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function formatINR(amount: string | number, code = 'INR'): string {
+        const num = Number(amount);
+        if (Number.isNaN(num)) return `${code} ${amount}`;
+        return new Intl.NumberFormat('en-IN', {
+          style: 'currency',
+          currency: code,
+          maximumFractionDigits: 0,
+        }).format(num);
+      }
+
+      async function storefrontRequest(query: string, variables: Record<string, unknown> = {}) {
+        const res = await fetch(`https://${DOMAIN}/api/${API_VERSION}/graphql.json`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-Shopify-Storefront-Access-Token': TOKEN,
+          },
+          body: JSON.stringify({ query, variables }),
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const json = await res.json();
+        if (json.errors?.length) throw new Error(json.errors[0]?.message || 'GraphQL error');
+        return json.data;
+      }
+
+      const CART_FIELDS = `
+        id
+        checkoutUrl
+        totalQuantity
+        cost { subtotalAmount { amount currencyCode } }
+        lines(first: 20) {
+          nodes {
+            id
+            quantity
+            cost { totalAmount { amount currencyCode } }
+            merchandise {
+              ... on ProductVariant {
+                id
+                title
+                image { url altText }
+                product { title }
+              }
+            }
+          }
+        }
+      `;
+
+      function openDrawer() {
+        cartDrawer?.classList.add('is-open');
+        drawerBackdrop?.classList.add('is-open');
+        cartDrawer?.setAttribute('aria-hidden', 'false');
+        drawerBackdrop?.setAttribute('aria-hidden', 'false');
+      }
+
+      function closeDrawer() {
+        cartDrawer?.classList.remove('is-open');
+        drawerBackdrop?.classList.remove('is-open');
+        cartDrawer?.setAttribute('aria-hidden', 'true');
+        drawerBackdrop?.setAttribute('aria-hidden', 'true');
+      }
+
+      function renderCart(cart: any) {
+        if (!cart || !cart.lines?.nodes?.length) {
+          if (cartCountEl) cartCountEl.textContent = '0';
+          if (cartItemsEl) cartItemsEl.innerHTML = '<p class="drawer-empty">Your bag is empty.</p>';
+          if (cartFooterEl) cartFooterEl.hidden = true;
+          return;
+        }
+
+        if (cartCountEl) cartCountEl.textContent = String(cart.totalQuantity || 0);
+        if (cartSubtotalEl) {
+          cartSubtotalEl.textContent = formatINR(
+            cart.cost.subtotalAmount.amount,
+            cart.cost.subtotalAmount.currencyCode
+          );
+        }
+        if (cartCheckoutEl) cartCheckoutEl.href = cart.checkoutUrl || '#';
+        if (cartFooterEl) cartFooterEl.hidden = false;
+
+        if (cartItemsEl) {
+          cartItemsEl.innerHTML = cart.lines.nodes
+            .map((line: any) => {
+              const title = escapeHtml(line.merchandise?.product?.title || 'Product');
+              const imgUrl = escapeHtml(line.merchandise?.image?.url || '');
+              const linePrice = formatINR(
+                line.cost.totalAmount.amount,
+                line.cost.totalAmount.currencyCode
+              );
+              const lineId = escapeHtml(line.id);
+              return `
+                <div class="cart-line" data-line-id="${lineId}">
+                  ${imgUrl ? `<img src="${imgUrl}" alt="${title}" />` : '<div></div>'}
+                  <div>
+                    <p class="cart-line-title">${title}</p>
+                    <p class="cart-line-price">${linePrice}</p>
+                    <div class="cart-line-actions">
+                      <div class="mini-qty">
+                        <button type="button" data-action="dec" data-qty="${line.quantity - 1}" aria-label="Decrease">−</button>
+                        <span>${line.quantity}</span>
+                        <button type="button" data-action="inc" data-qty="${line.quantity + 1}" aria-label="Increase">+</button>
+                      </div>
+                      <button type="button" class="remove-link" data-action="remove">Remove</button>
+                    </div>
+                  </div>
+                </div>
+              `;
+            })
+            .join('');
+        }
+      }
+
+      async function hydrateCart() {
+        if (!currentCartId) return;
+        try {
+          const data = await storefrontRequest(
+            `query GetCart($id: ID!) { cart(id: $id) { ${CART_FIELDS} } }`,
+            { id: currentCartId }
+          );
+          if (!data.cart) {
+            localStorage.removeItem(CART_STORAGE_KEY);
+            currentCartId = null;
+          }
+          renderCart(data.cart);
+        } catch {
+          localStorage.removeItem(CART_STORAGE_KEY);
+          currentCartId = null;
+        }
+      }
+
+      async function addToBag(quantity: number) {
+        if (!VARIANT_ID) return;
+        if (addBtn) addBtn.disabled = true;
+        if (stickyAddBtn) stickyAddBtn.disabled = true;
+        if (feedback) feedback.textContent = 'Updating Shopify cart...';
+
+        try {
+          let cart;
+          if (!currentCartId) {
+            const data = await storefrontRequest(
+              `mutation CreateCart($lines: [CartLineInput!]!) {
+                cartCreate(input: { lines: $lines }) {
+                  cart { ${CART_FIELDS} }
+                  userErrors { message }
+                }
+              }`,
+              { lines: [{ merchandiseId: VARIANT_ID, quantity }] }
+            );
+            const err = data.cartCreate.userErrors?.[0]?.message;
+            if (err) throw new Error(err);
+            cart = data.cartCreate.cart;
+            currentCartId = cart.id;
+            localStorage.setItem(CART_STORAGE_KEY, cart.id);
+          } else {
+            const data = await storefrontRequest(
+              `mutation AddLines($cartId: ID!, $lines: [CartLineInput!]!) {
+                cartLinesAdd(cartId: $cartId, lines: $lines) {
+                  cart { ${CART_FIELDS} }
+                  userErrors { message }
+                }
+              }`,
+              { cartId: currentCartId, lines: [{ merchandiseId: VARIANT_ID, quantity }] }
+            );
+            const err = data.cartLinesAdd.userErrors?.[0]?.message;
+            if (err) throw new Error(err);
+            cart = data.cartLinesAdd.cart;
+          }
+          renderCart(cart);
+          if (feedback) feedback.textContent = '';
+          openDrawer();
+        } catch (err: any) {
+          if (feedback) feedback.textContent = `Cart error: ${err?.message || 'Unable to update bag.'}`;
+        } finally {
+          if (addBtn) addBtn.disabled = false;
+          if (stickyAddBtn) stickyAddBtn.disabled = false;
+        }
+      }
+
+      // Quantity controls
+      document.getElementById('qty-dec')?.addEventListener('click', () => {
+        selectedQty = Math.max(1, selectedQty - 1);
+        if (qtyDisplay) qtyDisplay.textContent = String(selectedQty);
+      });
+      document.getElementById('qty-inc')?.addEventListener('click', () => {
+        selectedQty = Math.min(10, selectedQty + 1);
+        if (qtyDisplay) qtyDisplay.textContent = String(selectedQty);
+      });
+
+      addBtn?.addEventListener('click', () => addToBag(selectedQty));
+      stickyAddBtn?.addEventListener('click', () => addToBag(selectedQty));
+
+      // Drawer open/close
+      document.getElementById('cart-open')?.addEventListener('click', openDrawer);
+      document.getElementById('cart-close')?.addEventListener('click', closeDrawer);
+      drawerBackdrop?.addEventListener('click', closeDrawer);
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') closeDrawer();
+      });
+
+      // Drawer line actions
+      cartItemsEl?.addEventListener('click', async (e) => {
+        const target = e.target as HTMLElement;
+        const action = target.dataset.action;
+        if (!action || !currentCartId) return;
+        const lineEl = target.closest('.cart-line') as HTMLElement | null;
+        const lineId = lineEl?.dataset.lineId;
+        if (!lineId) return;
+
+        try {
+          if (action === 'remove' || Number(target.dataset.qty) <= 0) {
+            const data = await storefrontRequest(
+              `mutation RemoveLine($cartId: ID!, $lineIds: [ID!]!) {
+                cartLinesRemove(cartId: $cartId, lineIds: $lineIds) {
+                  cart { ${CART_FIELDS} }
+                }
+              }`,
+              { cartId: currentCartId, lineIds: [lineId] }
+            );
+            renderCart(data.cartLinesRemove.cart);
+          } else {
+            const data = await storefrontRequest(
+              `mutation UpdateLine($cartId: ID!, $lines: [CartLineUpdateInput!]!) {
+                cartLinesUpdate(cartId: $cartId, lines: $lines) {
+                  cart { ${CART_FIELDS} }
+                }
+              }`,
+              { cartId: currentCartId, lines: [{ id: lineId, quantity: Number(target.dataset.qty) }] }
+            );
+            renderCart(data.cartLinesUpdate.cart);
+          }
+        } catch {
+          if (feedback) feedback.textContent = 'Could not update cart line.';
+        }
+      });
+
+      // Gallery thumbnail switcher
+      const mainImg = document.getElementById('main-product-image') as HTMLImageElement | null;
+      document.querySelectorAll<HTMLButtonElement>('.thumb-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const src = btn.dataset.imageSrc;
+          if (!src || !mainImg) return;
+          mainImg.src = src;
+          mainImg.alt = btn.dataset.imageAlt || mainImg.alt;
+          document.querySelectorAll('.thumb-btn').forEach((b) => b.setAttribute('aria-current', 'false'));
+          btn.setAttribute('aria-current', 'true');
+        });
+      });
+
+      // Sticky mobile CTA observer
+      const purchaseRow = document.getElementById('primary-purchase-row');
+      const stickyBar = document.getElementById('sticky-cta');
+      if (purchaseRow && stickyBar && 'IntersectionObserver' in window) {
+        new IntersectionObserver(
+          ([entry]) => {
+            const show = !entry.isIntersecting;
+            stickyBar.classList.toggle('is-visible', show);
+            stickyBar.setAttribute('aria-hidden', String(!show));
+          },
+          { threshold: 0 }
+        ).observe(purchaseRow);
+      }
+
+      hydrateCart();
+    </script>
   </body>
 </html>

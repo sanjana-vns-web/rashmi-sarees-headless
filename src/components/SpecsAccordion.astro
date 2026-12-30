@@ -1,0 +1,58 @@
+---
+interface Props {
+  metafields: Record<string, string>;
+}
+
+const { metafields } = Astro.props;
+
+const SPEC_LABELS: Array<{ key: string; label: string }> = [
+  { key: 'fabric', label: 'Fabric' },
+  { key: 'weave', label: 'Weave' },
+  { key: 'zari_type', label: 'Zari Work' },
+  { key: 'saree_length', label: 'Saree Length' },
+  { key: 'blouse_piece', label: 'Blouse Piece' },
+  { key: 'occasion', label: 'Occasion' },
+  { key: 'origin', label: 'Origin' },
+];
+
+const rows = SPEC_LABELS.map((item) => ({
+  label: item.label,
+  value: metafields[item.key],
+})).filter((row) => Boolean(row.value));
+---
+
+<div class="accordion-group" id="specifications">
+  <details class="accordion-item" open>
+    <summary>Saree Specifications</summary>
+    <div class="accordion-body">
+      <table class="spec-table">
+        <tbody>
+          {rows.map((row) => (
+            <tr>
+              <th scope="row">{row.label}</th>
+              <td>{row.value}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  </details>
+
+  <details class="accordion-item">
+    <summary>Care & Preservation</summary>
+    <div class="accordion-body">
+      <p style="margin:0;">
+        {metafields.care || 'Dry clean only. Store folded in breathable muslin cloth away from direct sunlight and moisture.'}
+      </p>
+    </div>
+  </details>
+
+  <details class="accordion-item">
+    <summary>Shipping & Demo Notice</summary>
+    <div class="accordion-body">
+      <p style="margin:0;">
+        This is a non-transactional headless commerce portfolio demo powered by Shopify Storefront API (dev store) and Astro on Cloudflare Workers. Live orders and payments are intentionally disabled.
+      </p>
+    </div>
+  </details>
+</div>

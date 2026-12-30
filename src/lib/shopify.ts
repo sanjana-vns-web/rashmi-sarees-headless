@@ -18,10 +18,16 @@ export interface ShopifyVariant {
     compareAtPrice: ShopifyMoney | null;
 }
 
+export interface ShopifyMetafield {
+    key: string;
+    value: string;
+}
+
 export interface ShopifyProduct {
     id: string;
     title: string;
     handle: string;
+    description: string;
     descriptionHtml: string;
     vendor: string;
     tags: string[];
@@ -31,11 +37,18 @@ export interface ShopifyProduct {
     compareAtPriceRange: { minVariantPrice: ShopifyMoney };
     variants: { nodes: ShopifyVariant[] };
     seo: { title: string | null; description: string | null };
+    metafields: Array<ShopifyMetafield | null>;
 }
 
 const DOMAIN = import.meta.env.PUBLIC_SHOPIFY_STORE_DOMAIN?.trim();
 const API_VERSION = (import.meta.env.PUBLIC_SHOPIFY_STOREFRONT_API_VERSION || '2026-10').trim();
 const TOKEN = import.meta.env.PUBLIC_SHOPIFY_STOREFRONT_TOKEN?.trim();
+
+export const STOREFRONT_PUBLIC_CONFIG = {
+    domain: DOMAIN ?? '',
+    apiVersion: API_VERSION,
+    token: TOKEN ?? '',
+};
 
 export async function shopifyFetch<T>(
     query: string,
@@ -73,6 +86,7 @@ const PRIMARY_PRODUCT_QUERY = `
         id
         title
         handle
+        description
         descriptionHtml
         vendor
         tags
@@ -90,6 +104,19 @@ const PRIMARY_PRODUCT_QUERY = `
           }
         }
         seo { title description }
+        metafields(identifiers: [
+          { namespace: "custom", key: "fabric" },
+          { namespace: "custom", key: "weave" },
+          { namespace: "custom", key: "zari_type" },
+          { namespace: "custom", key: "saree_length" },
+          { namespace: "custom", key: "blouse_piece" },
+          { namespace: "custom", key: "occasion" },
+          { namespace: "custom", key: "care" },
+          { namespace: "custom", key: "origin" }
+        ]) {
+          key
+          value
+        }
       }
     }
   }
@@ -104,4 +131,24 @@ export async function getPrimaryProduct(): Promise<ShopifyProduct> {
         throw new Error('No product published to the Headless sales channel.');
     }
     return product;
+}
+
+export function formatMoney(amount: string | number, currencyCode = 'INR'): string {
+    const numeric = Number(amount);
+    if (Number.isNaN(numeric)) return `${currencyCode} ${amount}`;
+    return new Intl.NumberFormat('en-IN', {
+        style: 'currency',
+        currency: currencyCode,
+        maximumFractionDigits: 0,
+    }).format(numeric);
+}
+
+export function getMetafieldMap(metafields: Array<ShopifyMetafield | null>): Record<string, string> {
+    const map: Record<string, string> = {};
+    for (const field of metafields) {
+        if (field?.key && field.value) {
+            map[field.key] = field.value;
+        }
+    }
+    return map;
 }
