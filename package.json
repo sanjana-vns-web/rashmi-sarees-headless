@@ -1,0 +1,26 @@
+{
+  "name": "rashm-saree-shopify",
+  "version": "1.0.0",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview",
+    "generate-types": "cf workers types"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "description": "",
+  "type": "module",
+  "dependencies": {
+    "@astrojs/cloudflare": "^15.0.1",
+    "astro": "^7.3.8",
+    "cf": "^1.4.0"
+  },
+  "devDependencies": {
+    "typescript": "^7.1.2",
+    "wrangler": "^4.172.1"
+  }
+}

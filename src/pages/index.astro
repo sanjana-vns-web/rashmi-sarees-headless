@@ -1,0 +1,32 @@
+---
+import { getPrimaryProduct } from '../lib/shopify';
+
+const product = await getPrimaryProduct();
+const price = product.priceRange.minVariantPrice;
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{product.seo.title || product.title}</title>
+  </head>
+  <body style="font-family: system-ui, sans-serif; padding: 2rem; max-width: 720px; margin: 0 auto;">
+    <p style="font-size: 0.75rem; letter-spacing: 0.08em; text-transform: uppercase;">
+      Stage 2 Smoke Test — Live from Shopify Storefront API
+    </p>
+    <h1>{product.title}</h1>
+    <p><strong>{price.currencyCode} {price.amount}</strong> · Vendor: {product.vendor}</p>
+    {product.featuredImage && (
+      <img
+        src={product.featuredImage.url}
+        alt={product.featuredImage.altText || product.title}
+        width="400"
+      />
+    )}
+    <pre style="background: #f4f4f5; padding: 1rem; overflow-x: auto; font-size: 0.8rem;">
+{JSON.stringify({ id: product.id, handle: product.handle, variants: product.variants.nodes.length }, null, 2)}
+    </pre>
+  </body>
+</html>
